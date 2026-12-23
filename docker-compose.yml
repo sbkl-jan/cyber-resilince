@@ -20,3 +20,61 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+
+  laravel:
+    build:
+      context: .
+      dockerfile: docker/laravel/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_KEY: ${APP_KEY:-}
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_DATABASE: ${MYSQL_DATABASE:-cyber_resilience}
+      DB_USERNAME: ${MYSQL_USER:-cyber_app}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-change-this-password}
+      ML_SERVICE_URL: http://ml-service:8001
+      SESSION_DRIVER: database
+      CACHE_STORE: array
+      QUEUE_CONNECTION: database
+    ports:
+      - "${LARAVEL_PORT:-8008}:8000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      ml-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "php -r \"exit(@fsockopen('127.0.0.1',8000) ? 0 : 1);\""]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  ml-service:
+    build:
+      context: .
+      dockerfile: docker/ml-service/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "8001:8001"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')\""]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_PORT:-8088}:80"
+    depends_on:
+      laravel:
+        condition: service_healthy

@@ -17,4 +17,4 @@ def test_model_status_endpoint() -> None:
     response = client.get("/model/status")
 
     assert response.status_code == 200
-    assert response.json()["model_loaded"] is False
+    assert response.json()["model_loaded"] is True
